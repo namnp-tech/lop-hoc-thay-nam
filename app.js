@@ -80,6 +80,7 @@ async function start(session) {
   if (!user) { $('myCls').style.display = 'none'; return authView(); }
   const t = await q(sb.from('teachers').select('display_name').maybeSingle());
   isTeacher = !!t; if (t) teacherName = t.display_name; ui.tab = isTeacher ? 'feed' : 'sess';
+  if (!t && sb.rpc && (await sb.rpc('teacher_vacant')).data === true) return claimView();
   await load(); render();
   sb.removeAllChannels();
   sb.channel('posts').on('postgres_changes', {event: '*', schema: 'public', table: 'posts'}, async () => {
@@ -95,6 +96,17 @@ sb.auth.onAuthStateChange((ev, s) => {
   lastUid = uid; setTimeout(() => start(s), 0);
 });
 
+function claimView() {
+  hero('Cổng chưa có giảng viên', 'Đây là lần đăng nhập đầu tiên. Nếu thầy là chủ cổng, hãy nhận quyền giảng viên. Chỉ người đầu tiên nhận được.', []);
+  $('hero').querySelector('.kpis').remove();
+  $('app').innerHTML = `<form class="card auth" id="clf"><h2>Nhận quyền giảng viên</h2><label for="cn">Tên hiển thị với người học</label><input id="cn" value="Thầy Nam"><p class="err" id="clerr"></p><div class="acts"><button class="pri">Tôi là giảng viên</button></div></form>`;
+  $('clf').onsubmit = async e => {
+    e.preventDefault();
+    const {error} = await sb.rpc('claim_teacher', {p_name: $('cn').value});
+    if (error) { $('clerr').textContent = error.message; return; }
+    start((await sb.auth.getSession()).data.session);
+  };
+}
 function render() { isTeacher ? teacher() : student(); }
 function hero(title, sub, kp) {
   $('hero').innerHTML = `<div class="wrap"><div><h1>${title}</h1><p>${sub}</p></div><div class="kpis">${kp.map((k, i) => `<div class="kpi ${i === 0 ? 'hl' : ''}"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('')}</div></div>`;

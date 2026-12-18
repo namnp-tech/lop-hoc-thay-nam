@@ -4,18 +4,10 @@ Mất khoảng 20 phút, làm một lần. Không tốn phí ở quy mô khoản
 
 ## 1. Tạo cơ sở dữ liệu trên Supabase
 
-1. Vào https://supabase.com, đăng ký bằng tài khoản GitHub, bấm **New project**. Đặt tên `lophocthaynam`, chọn vùng **Southeast Asia (Singapore)**, đặt mật khẩu cơ sở dữ liệu (cất giữ cẩn thận).
+1. Vào https://supabase.com/dashboard/new (dùng tài khoản Supabase sẵn có), tạo dự án **mới** để không lẫn với dữ liệu website bán sách. Đặt tên `lophocthaynam`, chọn vùng **Southeast Asia (Singapore)**, đặt mật khẩu cơ sở dữ liệu (cất giữ cẩn thận).
 2. Khi dự án đã tạo xong, mở **SQL Editor**, bấm **New query**. Dán toàn bộ nội dung file `supabase/schema.sql` vào, rồi bấm **Run**. Nếu thấy dòng "Success" là xong.
 3. Mở **Authentication → Sign In / Providers → Email** và **tắt "Confirm email"**. Như vậy người học tạo tài khoản là dùng được ngay. Gói miễn phí của Supabase chỉ gửi được vài email mỗi giờ, nên nếu để bật thì người học sẽ phải chờ.
-4. Tạo tài khoản giảng viên cho thầy: mở **Authentication → Users → Add user → Create new user**, nhập email và mật khẩu của thầy, tích **Auto Confirm User**.
-5. Quay lại **SQL Editor**, chạy lệnh sau (thay bằng email của thầy):
-
-   ```sql
-   insert into teachers (user_id, display_name)
-   select id, 'Thầy Nam' from auth.users where email = 'EMAIL-CUA-THAY';
-   ```
-
-6. Mở **Project Settings → API** (hoặc **API Keys**). Chép hai giá trị **Project URL** và **anon / publishable key**.
+4. Mở **Project Settings → API** (hoặc **API Keys**). Chép hai giá trị **Project URL** và **anon / publishable key**.
 
 ## 2. Điền cấu hình
 
@@ -32,7 +24,11 @@ Khoá "anon" được thiết kế để công khai. Dữ liệu vẫn an toàn 
 
 Nếu muốn dùng tên miền riêng (ví dụ `lop.dapxe.info`), thầy vào **Settings → Pages → Custom domain** rồi làm theo hướng dẫn của GitHub.
 
-## 4. Dùng hằng ngày
+## 4. Nhận quyền giảng viên (một lần)
+
+Mở website, bấm **Tạo tài khoản người học** bằng email của thầy, rồi đăng nhập. Vì cổng chưa có giảng viên, trang sẽ hiện nút **Tôi là giảng viên**. Thầy bấm nút đó. Chỉ người đầu tiên nhận được quyền này, nên thầy hãy làm ngay sau khi website chạy.
+
+## 5. Dùng hằng ngày
 
 - **Đầu học kỳ:** đăng nhập, bấm **Tạo lớp mới**, vào tab **Danh sách lớp**, chép hai cột Mã SV và Họ tên từ Excel rồi dán vào. Sau đó bấm **Gửi link mời lớp** và gửi đoạn tin nhắn đó cho lớp một lần qua email trường.
 - **Người học:** bấm **Tạo tài khoản người học**, rồi **Vào lớp** bằng mã lớp và mã số sinh viên. Một tài khoản dùng được cho nhiều lớp.

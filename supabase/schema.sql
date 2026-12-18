@@ -111,6 +111,24 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from students where class_id = cid and user_id = auth.uid());
 $$;
 
+-- Nhận quyền giảng viên: chỉ người đầu tiên, khi chưa có giảng viên nào
+create or replace function teacher_vacant() returns boolean
+language sql stable security definer set search_path = public as $$
+  select not exists (select 1 from teachers);
+$$;
+create or replace function claim_teacher(p_name text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Bạn cần đăng nhập trước'; end if;
+  lock table teachers in exclusive mode;
+  if exists (select 1 from teachers) then raise exception 'Cổng đã có giảng viên'; end if;
+  insert into teachers(user_id, display_name) values (auth.uid(), coalesce(nullif(trim(p_name), ''), 'Thầy Nam'));
+  return true;
+end $$;
+revoke all on function claim_teacher(text) from public, anon;
+grant execute on function claim_teacher(text) to authenticated;
+grant execute on function teacher_vacant() to authenticated;
+
 -- Người học vào lớp: nhập mã tham gia + MSSV có trong danh sách lớp
 create or replace function join_class(p_join text, p_mssv text) returns uuid
 language plpgsql security definer set search_path = public as $$
