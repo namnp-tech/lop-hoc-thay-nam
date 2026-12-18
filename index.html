@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lớp học thầy Nam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><i>N</i>Lớp học thầy Nam</div>
+  <select id="myCls" aria-label="Chọn lớp" style="width:auto;display:none"></select>
+  <span id="me" class="note"></span>
+  <button class="sm" id="out" style="display:none">Đăng xuất</button>
+</div></header>
+<div id="hero" class="hero"></div>
+<main><div class="wrap" id="app">Đang tải…</div></main>
+<div class="toast" id="toast"></div>
+<dialog id="dlg"></dialog>
+<script src="vendor/supabase-2.119.2.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
