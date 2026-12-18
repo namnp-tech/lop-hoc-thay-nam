@@ -204,6 +204,9 @@ drop trigger if exists reviews_fill on reviews;
 create trigger reviews_fill before insert on reviews for each row execute function reviews_fill();
 
 -- ---------- Quyền truy cập (RLS) ----------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+
 alter table teachers  enable row level security;
 alter table classes   enable row level security;
 alter table students  enable row level security;
