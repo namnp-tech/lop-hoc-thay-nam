@@ -11,6 +11,6 @@ window.APP_CONFIG = {
   // Địa chỉ Web app Google Apps Script (drive/Code.gs) nhận file review. Để trống thì không có ô đính kèm file.
   DRIVE_UPLOAD_URL: 'https://script.google.com/macros/s/AKfycbznj6Jf0P9H3iimXuE-VD7RngvlFhItMC0-3v94NTjiqTQxEFMglz4_4TypIQPkZpeoSA/exec',
   // Tên hiển thị trong bài đăng Fanpage
-  EMAIL_RESET: false, // bật true khi Supabase đã có SMTP riêng (gửi được email cho mọi người học)
+  EMAIL_RESET: true, // Supabase gửi qua Gmail namnp211083 (SMTP riêng, 2026-12-19)
   FANPAGE_TAG: '#CongDongHocThayNam'
 };
