@@ -16,7 +16,7 @@ setInterval(()=>{const k=D.peek();$('dK').textContent=k?'Mã điểm danh đang 
 document.addEventListener('click',()=>setTimeout(fill,300));}</script>'''
 meta = '<meta name="claude:search" content="Bản demo cổng học tập một cửa cho giảng viên và người học: nhiều lớp ở nhiều trường, danh sách lớp, bảng tin, tài liệu từng buổi, điểm danh bằng mã, nộp review và chọn hoạt động đăng Fanpage. Giao diện trắng, chữ đậm, điểm nhấn vàng. Giống một hệ thống quản lý học tập (LMS) gọn nhẹ.">'
 html = html.replace('</title>', '</title>\n' + meta)
-html = html.replace('<link rel="stylesheet" href="style.css?v=2">', '<style>' + (R / 'style.css').read_text(encoding='utf-8') + '</style>')
+html = html.replace('<link rel="stylesheet" href="style.css?v=3">', '<style>' + (R / 'style.css').read_text(encoding='utf-8') + '</style>')
 html = html.replace('<body>', '<body>\n' + bar, 1)
 html = re.sub(r'<script src="vendor/[^"]+"></script>\s*<script src="config.js"></script>\s*<script src="app.js[^"]*"></script>',
               lambda m: '<script>' + (R / 'demo/demo-backend.js').read_text(encoding='utf-8') + '</script>\n<script>' + (R / 'app.js').read_text(encoding='utf-8') + '</script>\n' + ctl, html)

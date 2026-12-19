@@ -204,14 +204,34 @@ function feed(c) {
 
 function tSess(c) {
   const ss = sessOf(c.id), nj = joined(c).length;
-  $('pane').innerHTML = `<div class="row"><p class="note" style="margin:0">Mỗi buổi gắn link tài liệu và ô nộp review. Mở review khi kết thúc buổi học.</p><span class="sp"></span><button class="pri sm" id="newS">+ Thêm buổi học</button></div>
-  ${ss.map(s => { const n = db.reviews.filter(r => r.session_id === s.id).length; return `<div class="sess"><div class="n">${s.no}<small>${fmtD(s.date)}</small></div><div><div class="row"><h3>${esc(s.title)}</h3><span class="sp"></span><span class="tag ${s.review_open ? 'y' : ''}">${s.review_open ? 'Đang nhận review' : 'Chưa mở review'}</span></div>
+  $('pane').innerHTML = `<div class="row"><p class="note" style="margin:0">Mỗi buổi gắn link tài liệu và ô nộp review. Đổi thứ tự bằng nút ▲ ▼ hoặc kéo thả buổi học.</p><span class="sp"></span>${ss.length > 1 ? '<button class="sm" id="byDate">Sắp theo ngày học</button>' : ''}<button class="pri sm" id="newS">+ Thêm buổi học</button></div>
+  ${ss.map((s, i) => { const n = db.reviews.filter(r => r.session_id === s.id).length; return `<div class="sess" draggable="true" data-drag="${s.id}"><div class="n">${s.no}<small>${fmtD(s.date)}</small><div class="mv"><button class="sm" data-up="${s.id}" aria-label="Chuyển buổi ${s.no} lên trên" ${i === 0 ? 'disabled' : ''}>▲</button><button class="sm" data-down="${s.id}" aria-label="Chuyển buổi ${s.no} xuống dưới" ${i === ss.length - 1 ? 'disabled' : ''}>▼</button></div></div><div><div class="row"><h3>${esc(s.title)}</h3><span class="sp"></span><span class="tag ${s.review_open ? 'y' : ''}">${s.review_open ? 'Đang nhận review' : 'Chưa mở review'}</span></div>
   <div class="links">${(s.links || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('')}</div>${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}
   <div class="row" style="margin-top:8px"><span class="note">${db.att.filter(a => a.session_id === s.id && present(a)).length}/${c.students.length} có mặt · ${n}/${nj} đã nộp review</span><span class="sp"></span><button class="sm ${s.checkin_open ? 'y' : ''}" data-att="${s.id}">${s.checkin_open ? 'Đang điểm danh' : 'Điểm danh'}</button><button class="sm" data-tog="${s.id}">${s.review_open ? 'Đóng review' : 'Mở review'}</button><button class="sm" data-ed="${s.id}">Sửa</button></div></div></div>`; }).join('') || '<div class="empty">Chưa có buổi học nào.</div>'}`;
   $('newS').onclick = () => sessDlg(c);
   document.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { const s = db.sessions.find(x => x.id === b.dataset.tog); act(() => q(sb.from('sessions').update({review_open: !s.review_open}).eq('id', s.id))); });
   document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => sessDlg(c, db.sessions.find(x => x.id === b.dataset.ed)));
   document.querySelectorAll('[data-att]').forEach(b => b.onclick = () => attDlg(c, db.sessions.find(x => x.id === b.dataset.att)));
+  const ids = ss.map(s => s.id);
+  const move = (id, to) => { const o = ids.filter(x => x !== id); o.splice(Math.max(0, Math.min(o.length, to)), 0, id); reorder(c, o); };
+  document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => move(b.dataset.up, ids.indexOf(b.dataset.up) - 1));
+  document.querySelectorAll('[data-down]').forEach(b => b.onclick = () => move(b.dataset.down, ids.indexOf(b.dataset.down) + 1));
+  if ($('byDate')) $('byDate').onclick = () => reorder(c, ss.slice().sort((a, b) => a.date.localeCompare(b.date) || a.no - b.no).map(s => s.id), 'Đã sắp theo ngày học');
+  let dragId = null;
+  document.querySelectorAll('[data-drag]').forEach(el => {
+    el.addEventListener('dragstart', e => { dragId = el.dataset.drag; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    el.addEventListener('dragend', () => { el.classList.remove('dragging'); document.querySelectorAll('.drop').forEach(x => x.classList.remove('drop')); });
+    el.addEventListener('dragover', e => { if (dragId && dragId !== el.dataset.drag) { e.preventDefault(); el.classList.add('drop'); } });
+    el.addEventListener('dragleave', () => el.classList.remove('drop'));
+    el.addEventListener('drop', e => { e.preventDefault(); if (!dragId || dragId === el.dataset.drag) return; const from = ids.indexOf(dragId), to = ids.indexOf(el.dataset.drag); move(dragId, from < to ? to : to); dragId = null; });
+  });
+}
+async function reorder(c, order, msg) {
+  const ch = order.map((id, i) => ({id, no: i + 1})).filter(x => db.sessions.find(s => s.id === x.id)?.no !== x.no);
+  if (!ch.length) return;
+  ch.forEach(x => { db.sessions.find(s => s.id === x.id).no = x.no; });
+  tClass(c);
+  await act(() => Promise.all(ch.map(x => q(sb.from('sessions').update({no: x.no}).eq('id', x.id)))), msg || 'Đã đổi thứ tự buổi học');
 }
 
 /* ---------- Điểm danh ---------- */
@@ -339,11 +359,19 @@ function sessDlg(c, s) {
   <label for="s2">Ngày học</label><input id="s2" name="date" type="date" value="${esc(e.date)}">
   <label for="s3">Tài liệu (mỗi dòng: Tên | đường link)</label><textarea id="s3" name="links">${esc((e.links || []).map(l => l.label + ' | ' + l.url).join('\n'))}</textarea>
   <label for="s4">Dặn dò</label><input id="s4" name="note" value="${esc(e.note)}">
-  <div class="acts"><button type="button" data-x>Huỷ</button><button class="pri">Lưu</button></div></form>`, fd => {
+  <div class="acts">${s ? '<button type="button" id="delS" style="margin-inline-end:auto">Xoá buổi này</button>' : ''}<button type="button" data-x>Huỷ</button><button class="pri">Lưu</button></div></form>`, fd => {
     const links = fd.get('links').split('\n').map(l => l.split('|').map(x => x.trim())).filter(x => x[1] && /^https?:\/\//.test(x[1])).map(([label, url]) => ({label: label || url, url}));
     const row = {title: fd.get('title'), date: fd.get('date') || today(), links, note: fd.get('note')};
     act(() => s ? q(sb.from('sessions').update(row).eq('id', s.id)) : q(sb.from('sessions').insert({...row, class_id: c.id, no: e.no})), 'Đã lưu buổi học');
   });
+  if (s) $('delS').onclick = () => {
+    const na = db.att.filter(a => a.session_id === s.id).length, nr = db.reviews.filter(r => r.session_id === s.id).length;
+    confirmDlg(`Xoá buổi ${s.no} "${s.title}"?${na || nr ? ` Điểm danh (${na}) và review (${nr}) của buổi này cũng bị xoá, không khôi phục được.` : ''}`, () => act(async () => {
+      await q(sb.from('sessions').delete().eq('id', s.id));
+      const rest = sessOf(c.id).filter(x => x.id !== s.id);
+      await Promise.all(rest.map((x, i) => x.no !== i + 1 ? q(sb.from('sessions').update({no: i + 1}).eq('id', x.id)) : null));
+    }, 'Đã xoá buổi học'));
+  };
 }
 function inviteDlg(c) {
   const link = location.origin + location.pathname;
