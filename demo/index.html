@@ -242,7 +242,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       const k = T.checkin_codes.find(x => x.session_id === ses.id);
       if (!k || String(a.p_code).trim().toUpperCase() !== k.code) return err('Mã điểm danh không đúng');
       const s = mySt().find(x => x.class_id === ses.class_id); if (!s) return err('Bạn chưa vào lớp này');
-      if (!T.attendance.some(x => x.session_id === ses.id && x.student_id === s.id)) T.attendance.push({session_id: ses.id, student_id: s.id, class_id: ses.class_id, status: 'present', self_checkin: true, at: new Date().toISOString()});
+      const ex = T.attendance.find(x => x.session_id === ses.id && x.student_id === s.id);
+      if (ex && ex.status === 'absent') Object.assign(ex, {status: 'present', self_checkin: true, at: new Date().toISOString()});
+      if (!ex) T.attendance.push({session_id: ses.id, student_id: s.id, class_id: ses.class_id, status: 'present', self_checkin: true, at: new Date().toISOString()});
       save(); return {data: 'ok', error: null};
     }
     return err('Không hỗ trợ');
@@ -385,7 +387,16 @@ async function start(session) {
     await signImages();
     if (ui.tab === 'feed' && !$('dlg').open && !($('ct') && $('ct').value) && !pending.length) render();
   }).subscribe();
+  if (!isTeacher && !window._stuPoll) window._stuPoll = setInterval(stuRefresh, 20000);
 }
+// Người học: tự cập nhật buổi học để thấy nút Điểm danh ngay khi thầy mở, không cần tải lại trang
+let stuBusy = false;
+async function stuRefresh() {
+  if (isTeacher || stuBusy || document.hidden || $('dlg').open || ui.tab !== 'sess' || !user) return;
+  stuBusy = true;
+  try { await load(); if (!$('dlg').open && ui.tab === 'sess') render(); } catch (e) {} finally { stuBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) stuRefresh(); });
 $('out').onclick = () => sb.auth.signOut();
 let lastUid;
 sb.auth.onAuthStateChange((ev, s) => {
@@ -626,7 +637,7 @@ function loadFB() {
   });
 }
 const fbApi = (path, method = 'get', params = {}) => new Promise((ok, no) => FB.api(path, method, params, r => (!r || r.error) ? no(new Error(r?.error?.message || 'Facebook báo lỗi')) : ok(r)));
-const fbLogin = () => new Promise((ok, no) => FB.login(r => r.authResponse ? ok(r.authResponse) : no(new Error('Thầy chưa cho phép đăng nhập Facebook')), {scope: 'pages_show_list,pages_read_engagement,pages_manage_posts', return_scopes: true}));
+const fbLogin = () => new Promise((ok, no) => FB.login(r => r.authResponse ? ok(r.authResponse) : no(new Error('Thầy chưa cho phép đăng nhập Facebook')), CFG.FB_CONFIG_ID ? {config_id: CFG.FB_CONFIG_ID} : {scope: 'pages_show_list,pages_read_engagement,pages_manage_posts', return_scopes: true}));
 async function fbPublish(c, message, pics) {
   const st = m => { $('fbst').textContent = m; }, btn = $('fbgo');
   btn.disabled = true;
@@ -751,7 +762,7 @@ function student() {
   const t = today();
   $('pane').innerHTML = ss.slice().reverse().map(s => { const r = my.find(x => x.session_id === s.id); return `<div class="sess"><div class="n">${s.no}<small>${fmtD(s.date)}</small></div><div><div class="row"><h3>${esc(s.title)}</h3><span class="sp"></span>${s.date > t ? '<span class="tag">Sắp học</span>' : ''}</div>
   <div class="links">${(s.links || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('')}</div>${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}
-  <div class="row" style="margin-top:8px">${(() => { const a = db.att.find(x => x.session_id === s.id); return a ? `<span class="${ST[a.status][2]}">${ST[a.status][0]}</span>` : s.checkin_open ? `<button class="pri sm" data-ck="${s.id}">Điểm danh</button>` : ''; })()}${r ? '<span class="ok">✓ Đã nộp review</span>' : s.review_open ? `<button class="y sm" data-rv="${s.id}">Viết review buổi ${s.no}</button>` : '<span class="note">Review chưa mở</span>'}</div></div></div>`; }).join('') || '<div class="empty">Thầy chưa thêm buổi học nào.</div>';
+  <div class="row" style="margin-top:8px">${(() => { const a = db.att.find(x => x.session_id === s.id); return a && !(s.checkin_open && a.status === 'absent') ? `<span class="${ST[a.status][2]}">${ST[a.status][0]}</span>` : s.checkin_open ? `<button class="pri sm" data-ck="${s.id}">Điểm danh</button>` : ''; })()}${r ? '<span class="ok">✓ Đã nộp review</span>' : s.review_open ? `<button class="y sm" data-rv="${s.id}">Viết review buổi ${s.no}</button>` : '<span class="note">Review chưa mở</span>'}</div></div></div>`; }).join('') || '<div class="empty">Thầy chưa thêm buổi học nào.</div>';
   document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => revDlg(db.sessions.find(x => x.id === b.dataset.rv)));
   document.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => ckDlg(db.sessions.find(x => x.id === b.dataset.ck)));
 }

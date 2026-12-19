@@ -115,7 +115,9 @@
       const k = T.checkin_codes.find(x => x.session_id === ses.id);
       if (!k || String(a.p_code).trim().toUpperCase() !== k.code) return err('Mã điểm danh không đúng');
       const s = mySt().find(x => x.class_id === ses.class_id); if (!s) return err('Bạn chưa vào lớp này');
-      if (!T.attendance.some(x => x.session_id === ses.id && x.student_id === s.id)) T.attendance.push({session_id: ses.id, student_id: s.id, class_id: ses.class_id, status: 'present', self_checkin: true, at: new Date().toISOString()});
+      const ex = T.attendance.find(x => x.session_id === ses.id && x.student_id === s.id);
+      if (ex && ex.status === 'absent') Object.assign(ex, {status: 'present', self_checkin: true, at: new Date().toISOString()});
+      if (!ex) T.attendance.push({session_id: ses.id, student_id: s.id, class_id: ses.class_id, status: 'present', self_checkin: true, at: new Date().toISOString()});
       save(); return {data: 'ok', error: null};
     }
     return err('Không hỗ trợ');

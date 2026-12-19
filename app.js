@@ -109,7 +109,16 @@ async function start(session) {
     await signImages();
     if (ui.tab === 'feed' && !$('dlg').open && !($('ct') && $('ct').value) && !pending.length) render();
   }).subscribe();
+  if (!isTeacher && !window._stuPoll) window._stuPoll = setInterval(stuRefresh, 20000);
 }
+// Người học: tự cập nhật buổi học để thấy nút Điểm danh ngay khi thầy mở, không cần tải lại trang
+let stuBusy = false;
+async function stuRefresh() {
+  if (isTeacher || stuBusy || document.hidden || $('dlg').open || ui.tab !== 'sess' || !user) return;
+  stuBusy = true;
+  try { await load(); if (!$('dlg').open && ui.tab === 'sess') render(); } catch (e) {} finally { stuBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) stuRefresh(); });
 $('out').onclick = () => sb.auth.signOut();
 let lastUid;
 sb.auth.onAuthStateChange((ev, s) => {
@@ -475,7 +484,7 @@ function student() {
   const t = today();
   $('pane').innerHTML = ss.slice().reverse().map(s => { const r = my.find(x => x.session_id === s.id); return `<div class="sess"><div class="n">${s.no}<small>${fmtD(s.date)}</small></div><div><div class="row"><h3>${esc(s.title)}</h3><span class="sp"></span>${s.date > t ? '<span class="tag">Sắp học</span>' : ''}</div>
   <div class="links">${(s.links || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('')}</div>${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}
-  <div class="row" style="margin-top:8px">${(() => { const a = db.att.find(x => x.session_id === s.id); return a ? `<span class="${ST[a.status][2]}">${ST[a.status][0]}</span>` : s.checkin_open ? `<button class="pri sm" data-ck="${s.id}">Điểm danh</button>` : ''; })()}${r ? '<span class="ok">✓ Đã nộp review</span>' : s.review_open ? `<button class="y sm" data-rv="${s.id}">Viết review buổi ${s.no}</button>` : '<span class="note">Review chưa mở</span>'}</div></div></div>`; }).join('') || '<div class="empty">Thầy chưa thêm buổi học nào.</div>';
+  <div class="row" style="margin-top:8px">${(() => { const a = db.att.find(x => x.session_id === s.id); return a && !(s.checkin_open && a.status === 'absent') ? `<span class="${ST[a.status][2]}">${ST[a.status][0]}</span>` : s.checkin_open ? `<button class="pri sm" data-ck="${s.id}">Điểm danh</button>` : ''; })()}${r ? '<span class="ok">✓ Đã nộp review</span>' : s.review_open ? `<button class="y sm" data-rv="${s.id}">Viết review buổi ${s.no}</button>` : '<span class="note">Review chưa mở</span>'}</div></div></div>`; }).join('') || '<div class="empty">Thầy chưa thêm buổi học nào.</div>';
   document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => revDlg(db.sessions.find(x => x.id === b.dataset.rv)));
   document.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => ckDlg(db.sessions.find(x => x.id === b.dataset.ck)));
 }
