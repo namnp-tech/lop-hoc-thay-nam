@@ -384,7 +384,7 @@ function forgotDlg(email) {
   <div class="acts"><button type="button" data-x>Đóng</button>${mail ? '<button class="pri">Gửi link đặt lại</button>' : ''}</div></form>`, async fd => {
     if (!mail) return;
     const {error} = await sb.auth.resetPasswordForEmail(String(fd.get('e')).trim(), {redirectTo: location.origin + location.pathname});
-    if (error) { $('ferr').textContent = /rate|security purposes/i.test(error.message) ? 'Bạn vừa yêu cầu rồi, đợi một lúc rồi thử lại.' : error.message; return false; }
+    if (error) { $('ferr').textContent = /rate|security purposes/i.test(error.message) ? 'Bạn vừa yêu cầu rồi, đợi một lúc rồi thử lại.' : /sending/i.test(error.message) ? 'Cổng chưa gửi được email lúc này. Bạn nhắn thầy để được cấp mật khẩu tạm nhé.' : error.message; return false; }
     toast('Đã gửi. Mở email và bấm vào đường link để đặt mật khẩu mới.');
   });
 }
