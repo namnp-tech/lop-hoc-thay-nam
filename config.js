@@ -6,7 +6,7 @@ window.APP_CONFIG = {
   // Link tài liệu mặc định gắn vào mỗi buổi học mới
   DEFAULT_MATERIALS: 'https://dapxe.info/tailieu',
   // Ứng dụng Facebook để đăng thẳng lên Fanpage (ID ứng dụng là công khai). Để trống thì chỉ có nút Sao chép.
-  FB_APP_ID: '',
+  FB_APP_ID: '1472761501631544',
   FB_PAGE_ID: '',
   // Địa chỉ Web app Google Apps Script (drive/Code.gs) nhận file review. Để trống thì không có ô đính kèm file.
   DRIVE_UPLOAD_URL: '',

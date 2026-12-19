@@ -350,7 +350,7 @@ function loadFB() {
   });
 }
 const fbApi = (path, method = 'get', params = {}) => new Promise((ok, no) => FB.api(path, method, params, r => (!r || r.error) ? no(new Error(r?.error?.message || 'Facebook báo lỗi')) : ok(r)));
-const fbLogin = () => new Promise((ok, no) => FB.login(r => r.authResponse ? ok(r.authResponse) : no(new Error('Thầy chưa cho phép đăng nhập Facebook')), {scope: 'pages_show_list,pages_read_engagement,pages_manage_posts', return_scopes: true}));
+const fbLogin = () => new Promise((ok, no) => FB.login(r => r.authResponse ? ok(r.authResponse) : no(new Error('Thầy chưa cho phép đăng nhập Facebook')), CFG.FB_CONFIG_ID ? {config_id: CFG.FB_CONFIG_ID} : {scope: 'pages_show_list,pages_read_engagement,pages_manage_posts', return_scopes: true}));
 async function fbPublish(c, message, pics) {
   const st = m => { $('fbst').textContent = m; }, btn = $('fbgo');
   btn.disabled = true;
