@@ -109,6 +109,7 @@
       if (s.user_id && s.user_id !== uid) return err('Mã số này đã được một tài khoản khác dùng. Hãy nhắn thầy để mở lại.');
       s.user_id = uid; s.joined_at = new Date().toISOString(); save(); return {data: c.id, error: null};
     }
+    if (name === 'teacher_reset_password') { const st = T.students.find(x => x.id === a.p_student); if (!st || !st.user_id) return err('Người học này chưa vào lớp trên cổng'); return {data: Math.random().toString(36).slice(2, 10), error: null}; }
     if (name === 'self_checkin') {
       const ses = T.sessions.find(x => x.id === a.p_session);
       if (!ses || !ses.checkin_open) return err('Buổi này chưa mở điểm danh');
@@ -142,7 +143,7 @@
       }; }}, channel() { return {on() { return this; }, subscribe() {}}; },
       auth: {
         onAuthStateChange(f) { cb = f; setTimeout(() => f('SIGNED_IN', sessionFor(uid)), 0); },
-        signOut() { window.DEMO.as('gv'); }, signUp: async () => err('Bản demo không tạo tài khoản'), signInWithPassword: async () => err('Bản demo không đăng nhập')
+        signOut() { window.DEMO.as('gv'); }, signUp: async () => err('Bản demo không tạo tài khoản'), signInWithPassword: async () => err('Bản demo không đăng nhập'), updateUser: async () => ({data: {}, error: null}), resetPasswordForEmail: async () => ({data: {}, error: null})
       }
     };
   }};

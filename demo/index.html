@@ -106,6 +106,8 @@ dialog form,dialog .in{padding:22px}
 .sess[draggable=true]{cursor:grab}.sess.dragging{opacity:.4}.sess.drop{box-shadow:inset 0 3px 0 var(--y)}
 .sess{grid-template-columns:80px minmax(0,1fr)}
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700}a.btn.y{background:var(--y);color:var(--yk)}
+.lnk{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;font:inherit;cursor:pointer;min-height:0}
+@media(max-width:560px){#me{display:none}}
 </style>
 </head>
 <body>
@@ -119,6 +121,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   <div class="brand"><i>N</i>Lớp học thầy Nam</div>
   <select id="myCls" aria-label="Chọn lớp" style="width:auto;display:none"></select>
   <span id="me" class="note"></span>
+  <button class="sm" id="pw" style="display:none">Đổi mật khẩu</button>
   <button class="sm" id="out" style="display:none">Đăng xuất</button>
 </div></header>
 <div id="hero" class="hero"></div>
@@ -236,6 +239,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       if (s.user_id && s.user_id !== uid) return err('Mã số này đã được một tài khoản khác dùng. Hãy nhắn thầy để mở lại.');
       s.user_id = uid; s.joined_at = new Date().toISOString(); save(); return {data: c.id, error: null};
     }
+    if (name === 'teacher_reset_password') { const st = T.students.find(x => x.id === a.p_student); if (!st || !st.user_id) return err('Người học này chưa vào lớp trên cổng'); return {data: Math.random().toString(36).slice(2, 10), error: null}; }
     if (name === 'self_checkin') {
       const ses = T.sessions.find(x => x.id === a.p_session);
       if (!ses || !ses.checkin_open) return err('Buổi này chưa mở điểm danh');
@@ -269,7 +273,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       }; }}, channel() { return {on() { return this; }, subscribe() {}}; },
       auth: {
         onAuthStateChange(f) { cb = f; setTimeout(() => f('SIGNED_IN', sessionFor(uid)), 0); },
-        signOut() { window.DEMO.as('gv'); }, signUp: async () => err('Bản demo không tạo tài khoản'), signInWithPassword: async () => err('Bản demo không đăng nhập')
+        signOut() { window.DEMO.as('gv'); }, signUp: async () => err('Bản demo không tạo tài khoản'), signInWithPassword: async () => err('Bản demo không đăng nhập'), updateUser: async () => ({data: {}, error: null}), resetPasswordForEmail: async () => ({data: {}, error: null})
       }
     };
   }};
@@ -360,9 +364,10 @@ function authView(mode = 'in') {
   $('app').innerHTML = `<div class="card auth"><div class="tabs" role="tablist"><button role="tab" aria-selected="${mode === 'in'}" data-m="in">Đăng nhập</button><button role="tab" aria-selected="${mode === 'up'}" data-m="up">Tạo tài khoản người học</button></div>
   <form id="af"><label for="ae">Email</label><input id="ae" type="email" autocomplete="email" required>
   <label for="ap">Mật khẩu${mode === 'up' ? ' (ít nhất 6 ký tự)' : ''}</label><input id="ap" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" minlength="6" required>
-  ${mode === 'up' ? '<p class="note">Sau khi tạo tài khoản, bạn nhập mã lớp thầy gửi và mã số sinh viên để vào lớp.</p>' : '<p class="note">Quên mật khẩu? Nhắn thầy để được mở lại tài khoản trong lớp.</p>'}
+  ${mode === 'up' ? '<p class="note">Sau khi tạo tài khoản, bạn nhập mã lớp thầy gửi và mã số sinh viên để vào lớp.</p>' : `<p class="note"><button type="button" class="lnk" id="forgot">Quên mật khẩu?</button></p>`}
   <p class="err" id="aerr"></p><div class="acts"><button class="pri">${mode === 'up' ? 'Tạo tài khoản' : 'Đăng nhập'}</button></div></form></div>`;
   document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => authView(b.dataset.m));
+  if ($('forgot')) $('forgot').onclick = () => forgotDlg($('ae').value.trim());
   $('af').onsubmit = async e => {
     e.preventDefault(); $('aerr').textContent = '';
     const email = $('ae').value.trim(), password = $('ap').value;
@@ -372,9 +377,32 @@ function authView(mode = 'in') {
   };
 }
 
+function forgotDlg(email) {
+  const mail = CFG.EMAIL_RESET;
+  dlg(`<form><h2>Quên mật khẩu</h2>${mail ? `<p class="note">Nhập email bạn dùng để đăng nhập. Cổng sẽ gửi một đường link đặt lại mật khẩu vào email đó (xem cả mục Thư rác).</p><label for="fe">Email</label><input id="fe" name="e" type="email" required value="${esc(email || '')}"><p class="err" id="ferr"></p>` : ''}
+  <p class="note">${mail ? 'Không nhận được email? ' : ''}Nhắn thầy qua lớp hoặc email kèm <b>mã số sinh viên</b>. Thầy bấm "Cấp lại mật khẩu" trong danh sách lớp và gửi bạn mật khẩu tạm; đăng nhập xong bạn bấm "Đổi mật khẩu" ở góc trên để đặt mật khẩu mới.</p>
+  <div class="acts"><button type="button" data-x>Đóng</button>${mail ? '<button class="pri">Gửi link đặt lại</button>' : ''}</div></form>`, async fd => {
+    if (!mail) return;
+    const {error} = await sb.auth.resetPasswordForEmail(String(fd.get('e')).trim(), {redirectTo: location.origin + location.pathname});
+    if (error) { $('ferr').textContent = /rate|security purposes/i.test(error.message) ? 'Bạn vừa yêu cầu rồi, đợi một lúc rồi thử lại.' : error.message; return false; }
+    toast('Đã gửi. Mở email và bấm vào đường link để đặt mật khẩu mới.');
+  });
+}
+function pwDlg(recovery) {
+  dlg(`<form><h2>${recovery ? 'Đặt mật khẩu mới' : 'Đổi mật khẩu'}</h2><label for="np1">Mật khẩu mới (ít nhất 6 ký tự)</label><input id="np1" name="p1" type="password" autocomplete="new-password" minlength="6" required>
+  <label for="np2">Nhập lại mật khẩu mới</label><input id="np2" name="p2" type="password" autocomplete="new-password" minlength="6" required><p class="err" id="nperr"></p>
+  <div class="acts"><button type="button" data-x>Huỷ</button><button class="pri">Lưu mật khẩu</button></div></form>`, async fd => {
+    if (fd.get('p1') !== fd.get('p2')) { $('nperr').textContent = 'Hai mật khẩu chưa giống nhau.'; return false; }
+    const {error} = await sb.auth.updateUser({password: String(fd.get('p1'))});
+    if (error) { $('nperr').textContent = /different from the old/i.test(error.message) ? 'Mật khẩu mới phải khác mật khẩu cũ.' : error.message; return false; }
+    toast('Đã lưu mật khẩu mới.');
+  });
+}
+$('pw').onclick = () => pwDlg(false);
+
 async function start(session) {
   user = session?.user || null;
-  $('out').style.display = user ? '' : 'none';
+  $('out').style.display = user ? '' : 'none'; $('pw').style.display = user ? '' : 'none';
   $('me').textContent = user ? user.email : '';
   if (!user) { $('myCls').style.display = 'none'; return authView(); }
   const t = await q(sb.from('teachers').select('display_name').maybeSingle());
@@ -400,6 +428,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) stuR
 $('out').onclick = () => sb.auth.signOut();
 let lastUid;
 sb.auth.onAuthStateChange((ev, s) => {
+  if (ev === 'PASSWORD_RECOVERY') setTimeout(() => pwDlg(true), 800);
   const uid = s?.user?.id || null;
   if (uid === lastUid && ev !== 'SIGNED_OUT') return;
   lastUid = uid; setTimeout(() => start(s), 0);
@@ -561,9 +590,9 @@ function tAtt(c) {
 
 function tStu(c) {
   $('pane').innerHTML = `<div class="two"><div>
-  <div class="row"><h3>${c.students.length} người học</h3><span class="sp"></span>${c.students.length ? '<button class="sm" id="rmAll">Xoá tất cả thành viên</button>' : ''}</div><p class="note">Ai chưa vào cổng sẽ hiện "Chưa vào". Gửi họ link mời và mã <b>${esc(c.join_code)}</b>. Người học quên mật khẩu: bấm "Mở lại" để họ tạo tài khoản mới và vào lớp lại.</p>
+  <div class="row"><h3>${c.students.length} người học</h3><span class="sp"></span>${c.students.length ? '<button class="sm" id="rmAll">Xoá tất cả thành viên</button>' : ''}</div><p class="note">Ai chưa vào cổng sẽ hiện "Chưa vào". Gửi họ link mời và mã <b>${esc(c.join_code)}</b>. Người học quên mật khẩu: bấm "Cấp lại mật khẩu" rồi gửi mật khẩu tạm cho bạn đó.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Mã SV</th><th>Họ tên</th><th>Trạng thái</th><th>Review</th><th></th></tr></thead><tbody>
-  ${c.students.map(s => `<tr><td>${esc(s.mssv)}</td><td>${esc(s.name)}</td><td class="${s.user_id ? 'ok' : 'bad'}">${s.user_id ? 'Đã vào' : 'Chưa vào'}</td><td>${db.reviews.filter(r => r.student_id === s.id).length}</td><td>${s.user_id ? `<button class="sm" data-reset="${s.id}">Mở lại</button>` : `<button class="sm" data-rm="${s.id}">Xoá</button>`}</td></tr>`).join('')}
+  ${c.students.map(s => `<tr><td>${esc(s.mssv)}</td><td>${esc(s.name)}</td><td class="${s.user_id ? 'ok' : 'bad'}">${s.user_id ? 'Đã vào' : 'Chưa vào'}</td><td>${db.reviews.filter(r => r.student_id === s.id).length}</td><td>${s.user_id ? `<button class="sm" data-pwr="${s.id}">Cấp lại mật khẩu</button><button class="sm" data-reset="${s.id}" title="Gỡ tài khoản đang gắn để bạn này vào lớp bằng tài khoản khác">Mở lại</button>` : `<button class="sm" data-rm="${s.id}">Xoá</button>`}</td></tr>`).join('')}
   </tbody></table></div></div>
   <div class="card"><h3>Nhập danh sách lớp</h3><p class="note">Dán thẳng từ Excel: mỗi dòng một người, cột Mã SV, Họ tên, (Email nếu có), cách nhau bằng Tab hoặc dấu phẩy. Người trùng mã sẽ được bỏ qua.</p>
   <form id="imp"><label for="impT">Danh sách</label><textarea id="impT" style="min-height:160px" placeholder="31221020001	Nguyễn Văn A&#10;31221020002	Trần Thị B"></textarea><div class="acts"><button class="pri">Thêm vào lớp</button></div></form></div></div>`;
@@ -574,6 +603,12 @@ function tStu(c) {
     if (!fresh.length) return toast('Không có người học mới');
     act(() => q(sb.from('students').insert(fresh)), 'Đã thêm ' + fresh.length + ' người học');
   };
+  document.querySelectorAll('[data-pwr]').forEach(b => b.onclick = () => { const st = c.students.find(x => x.id === b.dataset.pwr); confirmDlg(`Cấp mật khẩu tạm mới cho ${st.name} (${st.mssv})? Mật khẩu cũ của bạn này sẽ không dùng được nữa.`, async () => {
+    const {data, error} = await sb.rpc('teacher_reset_password', {p_student: st.id});
+    if (error) return toast(error.message);
+    const msg = `Chào ${st.name}, mật khẩu tạm để vào cổng lớp học là: ${data}\nĐăng nhập tại ${location.origin + location.pathname} bằng email của bạn, rồi bấm "Đổi mật khẩu" ở góc trên để đặt mật khẩu mới.`;
+    setTimeout(() => { dlg(`<form><h2>Mật khẩu tạm của ${esc(st.name)}</h2><div style="font-size:34px;font-weight:800;letter-spacing:.1em">${esc(data)}</div><p class="note">Gửi tin nhắn dưới đây cho bạn ấy. Mật khẩu này chỉ hiện một lần.</p><textarea id="pwm" readonly style="min-height:110px">${esc(msg)}</textarea><div class="acts"><button type="button" data-x>Đóng</button><button class="pri">Sao chép tin nhắn</button></div></form>`, async () => { try { await navigator.clipboard.writeText(msg); toast('Đã sao chép'); } catch (e) { $('pwm').select(); return false; } }); }, 50);
+  }); });
   document.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => confirmDlg('Mở lại để người học này vào lớp bằng tài khoản mới?', () => act(() => q(sb.from('students').update({user_id: null, joined_at: null}).eq('id', b.dataset.reset)), 'Đã mở lại')));
   if ($('rmAll')) $('rmAll').onclick = () => {
     const na = db.att.filter(a => a.class_id === c.id).length, nr = db.reviews.filter(r => r.class_id === c.id).length;
