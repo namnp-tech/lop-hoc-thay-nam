@@ -274,7 +274,7 @@ function tAtt(c) {
 
 function tStu(c) {
   $('pane').innerHTML = `<div class="two"><div>
-  <h3>${c.students.length} người học</h3><p class="note">Ai chưa vào cổng sẽ hiện "Chưa vào". Gửi họ link mời và mã <b>${esc(c.join_code)}</b>. Người học quên mật khẩu: bấm "Mở lại" để họ tạo tài khoản mới và vào lớp lại.</p>
+  <div class="row"><h3>${c.students.length} người học</h3><span class="sp"></span>${c.students.length ? '<button class="sm" id="rmAll">Xoá tất cả thành viên</button>' : ''}</div><p class="note">Ai chưa vào cổng sẽ hiện "Chưa vào". Gửi họ link mời và mã <b>${esc(c.join_code)}</b>. Người học quên mật khẩu: bấm "Mở lại" để họ tạo tài khoản mới và vào lớp lại.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Mã SV</th><th>Họ tên</th><th>Trạng thái</th><th>Review</th><th></th></tr></thead><tbody>
   ${c.students.map(s => `<tr><td>${esc(s.mssv)}</td><td>${esc(s.name)}</td><td class="${s.user_id ? 'ok' : 'bad'}">${s.user_id ? 'Đã vào' : 'Chưa vào'}</td><td>${db.reviews.filter(r => r.student_id === s.id).length}</td><td>${s.user_id ? `<button class="sm" data-reset="${s.id}">Mở lại</button>` : `<button class="sm" data-rm="${s.id}">Xoá</button>`}</td></tr>`).join('')}
   </tbody></table></div></div>
@@ -288,6 +288,15 @@ function tStu(c) {
     act(() => q(sb.from('students').insert(fresh)), 'Đã thêm ' + fresh.length + ' người học');
   };
   document.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => confirmDlg('Mở lại để người học này vào lớp bằng tài khoản mới?', () => act(() => q(sb.from('students').update({user_id: null, joined_at: null}).eq('id', b.dataset.reset)), 'Đã mở lại')));
+  if ($('rmAll')) $('rmAll').onclick = () => {
+    const na = db.att.filter(a => a.class_id === c.id).length, nr = db.reviews.filter(r => r.class_id === c.id).length;
+    dlg(`<form><h2>Xoá tất cả ${c.students.length} thành viên của lớp?</h2><p>Danh sách lớp sẽ trống. ${na || nr ? `<b>${na} lượt điểm danh và ${nr} review</b> của lớp cũng bị xoá theo, không khôi phục được.` : 'Lớp chưa có điểm danh hay review nào.'} Bảng tin, buổi học và tài liệu vẫn giữ nguyên.</p>
+    <label for="rmc">Gõ <b>XOA</b> để xác nhận</label><input id="rmc" autocomplete="off"><p class="err" id="rme"></p>
+    <div class="acts"><button type="button" data-x>Huỷ</button><button class="pri">Xoá tất cả</button></div></form>`, () => {
+      if ($('rmc').value.trim().toUpperCase() !== 'XOA') { $('rme').textContent = 'Hãy gõ XOA để xác nhận.'; return false; }
+      act(() => q(sb.from('students').delete().eq('class_id', c.id)), 'Đã xoá tất cả thành viên');
+    });
+  };
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => confirmDlg('Xoá người này khỏi danh sách lớp?', () => act(() => q(sb.from('students').delete().eq('id', b.dataset.rm)), 'Đã xoá')));
 }
 
