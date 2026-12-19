@@ -1,11 +1,12 @@
 -- ============================================================
 -- Cổng học tập "Lớp học thầy Nam" — cơ sở dữ liệu Supabase
--- Chạy toàn bộ file này một lần trong Supabase > SQL Editor.
+-- Chạy toàn bộ file này một lần trong Supabase > SQL Editor,
+-- sau đó chạy tiếp các file cập nhật 002_..., 003_... theo thứ tự.
 -- ============================================================
 
 create extension if not exists pgcrypto;
 
--- Giảng viên: chỉ thêm được bằng SQL Editor (không ai tự đăng ký làm giảng viên)
+-- Giảng viên: người đầu tiên bấm "Tôi là giảng viên" trên website (hàm claim_teacher)
 create table if not exists teachers (
   user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default 'Thầy Nam'

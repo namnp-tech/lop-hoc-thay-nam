@@ -5,7 +5,7 @@ Mất khoảng 20 phút, làm một lần. Không tốn phí ở quy mô khoản
 ## 1. Tạo cơ sở dữ liệu trên Supabase
 
 1. Vào https://supabase.com/dashboard/new (dùng tài khoản Supabase sẵn có), tạo dự án **mới** để không lẫn với dữ liệu website bán sách. Đặt tên `lophocthaynam`, chọn vùng **Southeast Asia (Singapore)**, đặt mật khẩu cơ sở dữ liệu (cất giữ cẩn thận).
-2. Khi dự án đã tạo xong, mở **SQL Editor**, bấm **New query**. Dán toàn bộ nội dung file `supabase/schema.sql` vào, rồi bấm **Run**. Nếu thấy dòng "Success" là xong.
+2. Khi dự án đã tạo xong, mở **SQL Editor**, bấm **New query**. Dán toàn bộ nội dung file `supabase/schema.sql` vào, rồi bấm **Run**. Làm tương tự với các file cập nhật `supabase/002_...sql` theo thứ tự số.
 3. Mở **Authentication → Sign In / Providers → Email** và **tắt "Confirm email"**. Như vậy người học tạo tài khoản là dùng được ngay. Gói miễn phí của Supabase chỉ gửi được vài email mỗi giờ, nên nếu để bật thì người học sẽ phải chờ.
 4. Mở **Project Settings → API** (hoặc **API Keys**). Chép hai giá trị **Project URL** và **anon / publishable key**.
 
@@ -37,6 +37,7 @@ Mở website, bấm **Tạo tài khoản người học** bằng email của th�
   2. Bấm **Điểm danh → Mở điểm danh bằng mã** và chiếu mã 4 ký tự lên màn hình. Người học bấm **Điểm danh** và nhập mã. Thầy có thể sửa tay từng người (Có mặt, Đi trễ, Vắng có phép, Vắng), rồi bấm **Đóng điểm danh** khi xong.
   3. Cuối buổi, bấm **Mở review**.
 - **Tổng hợp điểm danh:** tab **Điểm danh** hiện bảng cả lớp theo từng buổi. Bấm **Sao chép sang Excel** rồi dán vào file điểm chuyên cần.
+- **Thông báo có ảnh:** ở Bảng tin, bấm nút **Ảnh** để chọn ảnh (tối đa 10 ảnh mỗi tin), hoặc dán hay kéo thả ảnh vào ô soạn tin. Ảnh được tự thu nhỏ trước khi tải lên và chỉ người trong lớp xem được.
 - **Fanpage:** ở tab **Review**, bấm **Chọn lên Fanpage** cho những cảm nhận người học đã đồng ý chia sẻ. Sau đó vào tab **Fanpage**, sửa lại bài nếu cần, bấm **Sao chép bài đăng** và dán lên Fanpage.
 - **Người học quên mật khẩu:** vào **Danh sách lớp**, bấm **Mở lại** ở dòng của bạn đó. Bạn ấy tạo tài khoản mới rồi vào lớp lại, review và điểm danh cũ vẫn còn nguyên.
 - **Hết học kỳ:** bấm **Lưu trữ lớp** để danh sách lớp gọn lại. Dữ liệu vẫn được giữ.

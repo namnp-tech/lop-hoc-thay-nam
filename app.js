@@ -25,6 +25,26 @@ const ST = {present: ['Có mặt', 'C', 'ok'], late: ['Đi trễ', 'T', 'ok'], e
 const present = a => a && (a.status === 'present' || a.status === 'late');
 const ui = {cls: null, tab: 'feed', scls: null, archived: false};
 
+let imgUrl = {}, pending = [];
+async function signImages() {
+  const paths = [...new Set(db.posts.flatMap(p => p.images || []))].filter(x => !imgUrl[x]);
+  if (!paths.length || !sb.storage) return;
+  const {data} = await sb.storage.from('post-images').createSignedUrls(paths, 60 * 60 * 24);
+  (data || []).forEach(d => { if (d.signedUrl) imgUrl[d.path] = d.signedUrl; });
+}
+async function shrink(file) {
+  if (file.type === 'image/gif' || !window.createImageBitmap) return file;
+  try {
+    const bm = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bm.width, bm.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k);
+    cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
+    const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+    return b && b.size < file.size ? b : file;
+  } catch (e) { return file; }
+}
+const extOf = b => ({'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif'}[b.type] || 'jpg');
+const rid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
 async function q(p) { const {data, error} = await p; if (error) { toast(error.message); throw error; } return data; }
 
 /* ---------- Tải dữ liệu (RLS tự lọc theo người đăng nhập) ---------- */
@@ -43,6 +63,7 @@ async function load() {
     classes: classes.map(c => ({...c, students: students.filter(s => s.class_id === c.id)})),
     sessions, posts, reviews, fan, att, codes
   };
+  await signImages();
 }
 const cls = id => db.classes.find(c => c.id === id);
 const sessOf = id => db.sessions.filter(s => s.class_id === id).sort((a, b) => a.no - b.no);
@@ -85,7 +106,8 @@ async function start(session) {
   sb.removeAllChannels();
   sb.channel('posts').on('postgres_changes', {event: '*', schema: 'public', table: 'posts'}, async () => {
     db.posts = await q(sb.from('posts').select('*').order('created_at'));
-    if (ui.tab === 'feed') render();
+    await signImages();
+    if (ui.tab === 'feed' && !$('dlg').open && !($('ct') && $('ct').value) && !pending.length) render();
   }).subscribe();
 }
 $('out').onclick = () => sb.auth.signOut();
@@ -147,11 +169,36 @@ function tClass(c) {
 function feed(c) {
   const ps = db.posts.filter(p => p.class_id === c.id).sort((a, b) => (b.pinned - a.pinned) || a.created_at.localeCompare(b.created_at));
   $('pane').innerHTML = `<p class="note">Thay cho nhóm chat lớp: thông báo của thầy được tô vàng, tin ghim luôn nằm trên cùng.</p>
-  <div class="feed">${ps.map(p => `<div class="msg ${p.is_teacher ? 't' : ''} ${p.pinned ? 'pin' : ''}"><div class="row"><span class="who">${esc(p.author_name)}</span><span class="when">${fmtT(p.created_at)}${p.pinned ? ' · Đã ghim' : ''}</span>${isTeacher ? `<span class="sp"></span><button class="sm" data-pin="${p.id}">${p.pinned ? 'Bỏ ghim' : 'Ghim'}</button>${p.is_teacher ? `<button class="sm" data-fp="${p.id}">Lên Fanpage</button>` : ''}<button class="sm" data-del="${p.id}" aria-label="Xoá tin">Xoá</button>` : ''}</div><div style="white-space:pre-wrap">${esc(p.text)}</div></div>`).join('') || '<div class="empty">Chưa có tin nào.</div>'}</div>
-  <form class="compose" id="cf"><textarea id="ct" placeholder="${isTeacher ? 'Viết thông báo cho cả lớp…' : 'Hỏi thầy hoặc trao đổi với lớp…'}" aria-label="Nội dung tin"></textarea><button class="pri">Gửi</button></form>`;
-  $('cf').onsubmit = e => { e.preventDefault(); const v = $('ct').value.trim(); if (!v) return; act(() => q(sb.from('posts').insert({class_id: c.id, text: v, author_name: '-'}))); };
+  <div class="feed">${ps.map(p => `<div class="msg ${p.is_teacher ? 't' : ''} ${p.pinned ? 'pin' : ''}"><div class="row"><span class="who">${esc(p.author_name)}</span><span class="when">${fmtT(p.created_at)}${p.pinned ? ' · Đã ghim' : ''}</span>${isTeacher ? `<span class="sp"></span><button class="sm" data-pin="${p.id}">${p.pinned ? 'Bỏ ghim' : 'Ghim'}</button>${p.is_teacher ? `<button class="sm" data-fp="${p.id}">Lên Fanpage</button>` : ''}<button class="sm" data-del="${p.id}" aria-label="Xoá tin">Xoá</button>` : ''}</div>${p.text ? `<div style="white-space:pre-wrap">${esc(p.text)}</div>` : ''}${(p.images || []).length ? `<div class="pics">${p.images.map(x => imgUrl[x] ? `<a href="${esc(imgUrl[x])}" target="_blank" rel="noopener"><img src="${esc(imgUrl[x])}" alt="Ảnh thông báo" loading="lazy"></a>` : '<span class="note">Ảnh đang tải…</span>').join('')}</div>` : ''}</div>`).join('') || '<div class="empty">Chưa có tin nào.</div>'}</div>
+  <form class="compose" id="cf"><div style="flex:1"><textarea id="ct" placeholder="${isTeacher ? 'Viết thông báo cho cả lớp… (có thể dán ảnh vào đây)' : 'Hỏi thầy hoặc trao đổi với lớp…'}" aria-label="Nội dung tin"></textarea><div class="pics pend" id="pv"></div></div>
+  ${isTeacher ? '<label class="pick" title="Đính kèm ảnh"><input type="file" id="cimg" accept="image/*" multiple hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></svg>Ảnh</label>' : ''}<button class="pri" id="csend">Gửi</button></form>`;
+  const showPend = () => { const pv = $('pv'); if (!pv) return; pv.innerHTML = pending.map((f, i) => `<span class="pp"><img src="${f.url}" alt="Ảnh sẽ gửi"><button type="button" data-rmp="${i}" aria-label="Bỏ ảnh">×</button></span>`).join(''); pv.querySelectorAll('[data-rmp]').forEach(b => b.onclick = () => { URL.revokeObjectURL(pending[+b.dataset.rmp].url); pending.splice(+b.dataset.rmp, 1); showPend(); }); };
+  const addFiles = fl => { [...fl].filter(f => /^image\//.test(f.type)).slice(0, 10 - pending.length).forEach(f => pending.push({file: f, url: URL.createObjectURL(f)})); showPend(); };
+  if (isTeacher) {
+    $('cimg').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+    $('ct').addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); addFiles(fs); } });
+    $('cf').addEventListener('dragover', e => e.preventDefault());
+    $('cf').addEventListener('drop', e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+  }
+  showPend();
+  $('cf').onsubmit = async e => {
+    e.preventDefault(); const v = $('ct').value.trim(); if (!v && !pending.length) return;
+    const btn = $('csend'); btn.disabled = true; btn.textContent = pending.length ? 'Đang tải ảnh…' : 'Đang gửi…';
+    try {
+      const images = [];
+      for (const pf of pending) {
+        const b = await shrink(pf.file), path = c.id + '/' + rid() + '.' + extOf(b);
+        const {error} = await sb.storage.from('post-images').upload(path, b, {contentType: b.type || 'image/jpeg'});
+        if (error) throw error;
+        images.push(path);
+      }
+      await q(sb.from('posts').insert({class_id: c.id, text: v, author_name: '-', images}));
+      pending.forEach(pf => URL.revokeObjectURL(pf.url)); pending = [];
+      await load(); render();
+    } catch (err) { toast('Không gửi được: ' + (err.message || err)); btn.disabled = false; btn.textContent = 'Gửi'; }
+  };
   document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => { const p = db.posts.find(x => x.id === b.dataset.pin); act(() => q(sb.from('posts').update({pinned: !p.pinned}).eq('id', p.id))); });
-  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirmDlg('Xoá tin này?', () => act(() => q(sb.from('posts').delete().eq('id', b.dataset.del)), 'Đã xoá')));
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirmDlg('Xoá tin này?', () => act(async () => { const p = db.posts.find(x => x.id === b.dataset.del); await q(sb.from('posts').delete().eq('id', p.id)); if ((p.images || []).length) await sb.storage.from('post-images').remove(p.images); }, 'Đã xoá')));
   document.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => { const p = db.posts.find(x => x.id === b.dataset.fp); act(() => q(sb.from('fan_items').insert({class_id: c.id, kind: 'Thông báo', text: p.text})), 'Đã thêm vào hàng chờ Fanpage'); });
 }
 

@@ -84,3 +84,12 @@ dialog form,dialog .in{padding:22px}
 .auth{max-width:440px;margin:40px auto}
 .err{color:var(--bad);font-weight:700;min-height:1.4em;margin:8px 0 0}
 .loading{opacity:.6;pointer-events:none}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:10px}
+.pics img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block;background:var(--soft)}
+.pics a:only-child{grid-column:1/-1}.pics a:only-child img{aspect-ratio:auto;max-height:420px;object-fit:contain}
+.pend{grid-template-columns:repeat(auto-fill,72px)}.pend:empty{display:none}
+.pp{position:relative}.pp img{width:72px;height:72px;aspect-ratio:auto}
+.pp button{position:absolute;top:-8px;right:-8px;min-height:28px;width:28px;padding:0;border-radius:99px;background:var(--ink);color:var(--bg)}
+.pick{display:inline-flex;align-items:center;gap:4px;margin:0;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;font-weight:700;font-size:15px;align-self:flex-start}
+.pick:focus-within{outline:3px solid var(--y)}
+.compose{align-items:flex-start}

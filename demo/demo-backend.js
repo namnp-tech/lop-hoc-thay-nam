@@ -36,6 +36,7 @@
   if (!T || !T.attendance) T = seed();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) {} };
 
+  const IMG = {};
   let uid = 'gv';
   const isT = () => uid === 'gv';
   const mySt = () => T.students.filter(s => s.user_id === uid);
@@ -131,7 +132,12 @@
   };
   window.supabase = {createClient() {
     return {
-      from: B, rpc, removeAllChannels() {}, channel() { return {on() { return this; }, subscribe() {}}; },
+      from: B, rpc, removeAllChannels() {},
+      storage: {from() { return {
+        async upload(path, blob) { if (!isT()) return err('Không có quyền'); const r = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); }); IMG[path] = r; try { sessionStorage.setItem('img:' + path, r); } catch (e) {} return {data: {path}, error: null}; },
+        async createSignedUrls(paths) { return {data: paths.map(p => ({path: p, signedUrl: IMG[p] || (() => { try { return sessionStorage.getItem('img:' + p); } catch (e) { return null; } })()})), error: null}; },
+        async remove(paths) { paths.forEach(p => delete IMG[p]); return {data: null, error: null}; }
+      }; }}, channel() { return {on() { return this; }, subscribe() {}}; },
       auth: {
         onAuthStateChange(f) { cb = f; setTimeout(() => f('SIGNED_IN', sessionFor(uid)), 0); },
         signOut() { window.DEMO.as('gv'); }, signUp: async () => err('Bản demo không tạo tài khoản'), signInWithPassword: async () => err('Bản demo không đăng nhập')
