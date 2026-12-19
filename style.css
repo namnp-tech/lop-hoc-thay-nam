@@ -96,3 +96,4 @@ dialog form,dialog .in{padding:22px}
 .mv{display:flex;gap:4px;margin-top:8px}.mv button{min-height:32px;padding:2px 8px;font-size:12px}.mv button:disabled{opacity:.3;cursor:default}
 .sess[draggable=true]{cursor:grab}.sess.dragging{opacity:.4}.sess.drop{box-shadow:inset 0 3px 0 var(--y)}
 .sess{grid-template-columns:80px minmax(0,1fr)}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700}a.btn.y{background:var(--y);color:var(--yk)}

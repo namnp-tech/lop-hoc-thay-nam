@@ -105,6 +105,7 @@ dialog form,dialog .in{padding:22px}
 .mv{display:flex;gap:4px;margin-top:8px}.mv button{min-height:32px;padding:2px 8px;font-size:12px}.mv button:disabled{opacity:.3;cursor:default}
 .sess[draggable=true]{cursor:grab}.sess.dragging{opacity:.4}.sess.drop{box-shadow:inset 0 3px 0 var(--y)}
 .sess{grid-template-columns:80px minmax(0,1fr)}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700}a.btn.y{background:var(--y);color:var(--yk)}
 </style>
 </head>
 <body>
@@ -302,7 +303,7 @@ const ui = {cls: null, tab: 'feed', scls: null, archived: false};
 
 let imgUrl = {}, pending = [];
 async function signImages() {
-  const paths = [...new Set(db.posts.flatMap(p => p.images || []))].filter(x => !imgUrl[x]);
+  const paths = [...new Set([...db.posts, ...db.fan].flatMap(p => p.images || []))].filter(x => !imgUrl[x]);
   if (!paths.length || !sb.storage) return;
   const {data} = await sb.storage.from('post-images').createSignedUrls(paths, 60 * 60 * 24);
   (data || []).forEach(d => { if (d.signedUrl) imgUrl[d.path] = d.signedUrl; });
@@ -474,7 +475,7 @@ function feed(c) {
   };
   document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => { const p = db.posts.find(x => x.id === b.dataset.pin); act(() => q(sb.from('posts').update({pinned: !p.pinned}).eq('id', p.id))); });
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirmDlg('Xoá tin này?', () => act(async () => { const p = db.posts.find(x => x.id === b.dataset.del); await q(sb.from('posts').delete().eq('id', p.id)); if ((p.images || []).length) await sb.storage.from('post-images').remove(p.images); }, 'Đã xoá')));
-  document.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => { const p = db.posts.find(x => x.id === b.dataset.fp); act(() => q(sb.from('fan_items').insert({class_id: c.id, kind: 'Thông báo', text: p.text})), 'Đã thêm vào hàng chờ Fanpage'); });
+  document.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => { const p = db.posts.find(x => x.id === b.dataset.fp); act(() => q(sb.from('fan_items').insert({class_id: c.id, kind: 'Thông báo', text: p.text, images: p.images || []})), 'Đã thêm vào hàng chờ Fanpage'); });
 }
 
 function tSess(c) {
@@ -574,7 +575,7 @@ function tRev(c) {
     const avg = (rs.reduce((a, r) => a + r.stars, 0) / rs.length).toFixed(1);
     return `<div class="card" style="margin-bottom:14px"><div class="row"><h3>Buổi ${s.no}: ${esc(s.title)}</h3><span class="sp"></span><span class="tag y">${avg} ★</span><span class="tag">${rs.length} bài</span></div>
     ${miss.length ? `<p class="note">Chưa nộp: ${miss.map(m => esc(m.name)).join(', ')}</p>` : '<p class="note ok">Mọi người đã vào cổng đều đã nộp.</p>'}
-    <div class="feed">${rs.map(r => `<div class="msg"><div class="row"><span class="who">${esc(stuName(c, r.student_id))}</span><span class="when">${'★'.repeat(r.stars)} · ${fmtT(r.created_at)}</span><span class="sp"></span>${r.share ? `<button class="sm" data-fr="${r.id}">${r.featured ? 'Đã chọn ✓' : 'Chọn lên Fanpage'}</button>` : '<span class="note">Không chia sẻ công khai</span>'}</div><div style="white-space:pre-wrap"><b>Điều học được:</b> ${esc(r.learned)}</div>${r.question ? `<div style="white-space:pre-wrap"><b>Câu hỏi:</b> ${esc(r.question)}</div>` : ''}</div>`).join('')}</div></div>`;
+    <div class="feed">${rs.map(r => `<div class="msg"><div class="row"><span class="who">${esc(stuName(c, r.student_id))}</span><span class="when">${'★'.repeat(r.stars)} · ${fmtT(r.created_at)}</span><span class="sp"></span>${r.share ? `<button class="sm" data-fr="${r.id}">${r.featured ? 'Đã chọn ✓' : 'Chọn lên Fanpage'}</button>` : '<span class="note">Không chia sẻ công khai</span>'}</div><div style="white-space:pre-wrap"><b>Điều học được:</b> ${esc(r.learned)}</div>${r.question ? `<div style="white-space:pre-wrap"><b>Câu hỏi:</b> ${esc(r.question)}</div>` : ''}${fileLinks(r)}</div>`).join('')}</div></div>`;
   }).join('') : '<div class="empty">Chưa có review nào.</div>';
   document.querySelectorAll('[data-fr]').forEach(b => b.onclick = () => {
     const r = db.reviews.find(x => x.id === b.dataset.fr); if (r.featured) return;
@@ -592,13 +593,62 @@ function fanPost(c, items) {
   return `📚 ${c.name} · ${c.school}\n\n${a.map(i => i.text).join('\n\n')}${a.length && qv.length ? '\n\n' : ''}${qv.length ? 'Các bạn chia sẻ sau buổi học:\n' + qv.map(i => '• ' + i.text).join('\n') : ''}\n\n${CFG.FANPAGE_TAG || ''} #${c.school.replace(/\s/g, '')}`;
 }
 function tFan(c) {
-  const items = db.fan.filter(f => f.class_id === c.id);
-  $('pane').innerHTML = `<p class="note">Chỉ những review người học đã tích "Đồng ý chia sẻ" mới chọn được. Thầy sửa bài nếu cần, bấm Sao chép rồi dán lên Fanpage cộng đồng.</p>
-  ${items.length ? `<textarea id="pt" style="min-height:240px" aria-label="Bài đăng Fanpage">${esc(fanPost(c, items))}</textarea><div class="acts"><button class="sm" id="clr">Đã đăng, xoá hàng chờ</button><button class="y" id="cp">Sao chép bài đăng</button></div>` : '<div class="empty">Chưa chọn hoạt động nào. Vào tab Review hoặc Bảng tin để chọn.</div>'}`;
+  const items = db.fan.filter(f => f.class_id === c.id), pics = [...new Set(items.flatMap(i => i.images || []))];
+  const fb = !!CFG.FB_APP_ID;
+  $('pane').innerHTML = `<p class="note">Chỉ những review người học đã tích "Đồng ý chia sẻ" mới chọn được. Thầy sửa bài nếu cần, rồi ${fb ? 'bấm <b>Đăng thẳng lên Fanpage</b>' : 'bấm Sao chép và dán lên Fanpage'}.</p>
+  ${items.length ? `<textarea id="pt" style="min-height:240px" aria-label="Bài đăng Fanpage">${esc(fanPost(c, items))}</textarea>
+  ${pics.length ? `<div class="pics">${pics.map(x => imgUrl[x] ? `<img src="${esc(imgUrl[x])}" alt="Ảnh sẽ đăng">` : '').join('')}</div><p class="note">${pics.length} ảnh sẽ được đăng kèm.</p>` : ''}
+  <div class="acts"><button class="sm" id="clr">Xoá hàng chờ</button><button class="sm" id="cp">Sao chép bài đăng</button>${fb ? '<button class="y" id="fbgo">Đăng thẳng lên Fanpage</button>' : ''}</div><p class="note" id="fbst"></p>` : '<div class="empty">Chưa chọn hoạt động nào. Vào tab Review hoặc Bảng tin để chọn.</div>'}`;
   if (items.length) {
     $('cp').onclick = () => copy($('pt').value);
-    $('clr').onclick = () => act(() => q(sb.from('fan_items').delete().eq('class_id', c.id)), 'Đã xoá hàng chờ');
+    $('clr').onclick = () => confirmDlg('Xoá hàng chờ Fanpage của lớp này?', () => act(() => q(sb.from('fan_items').delete().eq('class_id', c.id)), 'Đã xoá hàng chờ'));
+    if (fb) $('fbgo').onclick = () => fbPublish(c, $('pt').value, pics);
   }
+}
+
+/* ---------- Đăng Fanpage qua Facebook (khoá Trang chỉ nằm tạm trong trình duyệt của thầy) ---------- */
+let fbReady = null;
+function loadFB() {
+  return fbReady ||= new Promise((ok, no) => {
+    window.fbAsyncInit = () => { FB.init({appId: CFG.FB_APP_ID, version: 'v26.0', xfbml: false}); ok(); };
+    const sc = document.createElement('script'); sc.src = 'https://connect.facebook.net/vi_VN/sdk.js'; sc.async = true;
+    sc.onerror = () => { fbReady = null; no(new Error('Không tải được Facebook. Kiểm tra trình chặn quảng cáo.')); };
+    document.head.appendChild(sc);
+  });
+}
+const fbApi = (path, method = 'get', params = {}) => new Promise((ok, no) => FB.api(path, method, params, r => (!r || r.error) ? no(new Error(r?.error?.message || 'Facebook báo lỗi')) : ok(r)));
+const fbLogin = () => new Promise((ok, no) => FB.login(r => r.authResponse ? ok(r.authResponse) : no(new Error('Thầy chưa cho phép đăng nhập Facebook')), {scope: 'pages_show_list,pages_read_engagement,pages_manage_posts', return_scopes: true}));
+async function fbPublish(c, message, pics) {
+  const st = m => { $('fbst').textContent = m; }, btn = $('fbgo');
+  btn.disabled = true;
+  try {
+    st('Đang kết nối Facebook…'); await loadFB(); await fbLogin();
+    const pages = (await fbApi('/me/accounts', 'get', {fields: 'id,name,access_token', limit: 100})).data || [];
+    if (!pages.length) throw new Error('Không thấy Trang nào. Khi Facebook hỏi, thầy chọn Trang cộng đồng và cho phép đăng bài.');
+    let page = pages.find(p => p.id === (CFG.FB_PAGE_ID || localStorage.getItem('fbPage'))) || (pages.length === 1 ? pages[0] : null);
+    if (!page) page = await pickPage(pages);
+    if (!page) { st(''); btn.disabled = false; return; }
+    localStorage.setItem('fbPage', page.id);
+    const tk = page.access_token, media = [];
+    for (let i = 0; i < pics.length; i++) {
+      st(`Đang tải ảnh ${i + 1}/${pics.length} lên Facebook…`);
+      if (!imgUrl[pics[i]]) continue;
+      const r = await fbApi('/' + page.id + '/photos', 'post', {url: imgUrl[pics[i]], published: false, access_token: tk});
+      media.push({media_fbid: r.id});
+    }
+    st('Đang đăng bài lên ' + page.name + '…');
+    const post = await fbApi('/' + page.id + '/feed', 'post', {message, access_token: tk, ...(media.length ? {attached_media: JSON.stringify(media)} : {})});
+    await q(sb.from('fan_items').delete().eq('class_id', c.id));
+    const link = 'https://www.facebook.com/' + post.id;
+    await load(); render();
+    dlg(`<div class="in"><h2>Đã đăng lên ${esc(page.name)}</h2><p>Bài viết đã lên Fanpage và hàng chờ của lớp đã được xoá.</p><div class="acts"><button type="button" data-x>Đóng</button><a class="btn y" href="${esc(link)}" target="_blank" rel="noopener">Xem bài trên Facebook</a></div></div>`);
+  } catch (e) { st('Chưa đăng được: ' + e.message); btn.disabled = false; }
+}
+function pickPage(pages) {
+  return new Promise(ok => {
+    dlg(`<form><h2>Đăng lên Trang nào?</h2>${pages.map((p, i) => `<label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="radio" name="pg" value="${i}" ${i === 0 ? 'checked' : ''} style="width:22px;min-height:22px"> ${esc(p.name)}</label>`).join('')}<div class="acts"><button type="button" data-x>Huỷ</button><button class="pri">Đăng lên Trang này</button></div></form>`, fd => { ok(pages[+fd.get('pg')]); });
+    $('dlg').addEventListener('close', () => ok(null), {once: true});
+  });
 }
 
 /* ---------- Hộp thoại ---------- */
@@ -686,7 +736,7 @@ function student() {
   $('join').onclick = () => { dlg('<div class="in" id="jd"></div>'); joinForm($('jd'), true); };
   if (ui.tab === 'feed') return feed(c);
   if (ui.tab === 'mine') {
-    $('pane').innerHTML = my.length ? `<div class="feed">${my.map(r => { const s = db.sessions.find(x => x.id === r.session_id); return `<div class="msg"><div class="row"><span class="who">Buổi ${s?.no}: ${esc(s?.title)}</span><span class="when">${'★'.repeat(r.stars)} · ${fmtT(r.created_at)}${r.featured ? ' · Được thầy chọn lên Fanpage' : ''}</span></div><div style="white-space:pre-wrap">${esc(r.learned)}</div>${r.question ? `<div class="note">Câu hỏi: ${esc(r.question)}</div>` : ''}</div>`; }).join('')}</div>` : '<div class="empty">Bạn chưa nộp review nào.</div>';
+    $('pane').innerHTML = my.length ? `<div class="feed">${my.map(r => { const s = db.sessions.find(x => x.id === r.session_id); return `<div class="msg"><div class="row"><span class="who">Buổi ${s?.no}: ${esc(s?.title)}</span><span class="when">${'★'.repeat(r.stars)} · ${fmtT(r.created_at)}${r.featured ? ' · Được thầy chọn lên Fanpage' : ''}</span></div><div style="white-space:pre-wrap">${esc(r.learned)}</div>${r.question ? `<div class="note">Câu hỏi: ${esc(r.question)}</div>` : ''}${fileLinks(r)}</div>`; }).join('')}</div>` : '<div class="empty">Bạn chưa nộp review nào.</div>';
     return;
   }
   const t = today();
@@ -705,17 +755,37 @@ function ckDlg(s) {
 }
 function revDlg(s) {
   let st = 5;
-  dlg(`<form><h2>Review buổi ${s.no}</h2><p class="note">${esc(s.title)}. Viết ngay tại đây, không cần tải file lên Drive.</p>
+  dlg(`<form><h2>Review buổi ${s.no}</h2><p class="note">${esc(s.title)}. Viết ngay tại đây${CFG.DRIVE_UPLOAD_URL ? ', có thể đính kèm file bài làm' : ''}.</p>
   <label for="r1">Điều bạn học được hôm nay</label><textarea id="r1" name="learned" required></textarea>
   <label for="r2">Câu hỏi hoặc điều còn chưa rõ (không bắt buộc)</label><textarea id="r2" name="question" style="min-height:60px"></textarea>
   <label>Mức độ hữu ích của buổi học</label><div class="stars">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-s="${i}" aria-label="${i} sao" aria-pressed="true">★</button>`).join('')}</div>
+  ${CFG.DRIVE_UPLOAD_URL ? '<label for="rf">File đính kèm (không bắt buộc, tối đa 5 file, mỗi file 20 MB)</label><input id="rf" type="file" multiple><div class="note" id="rfl"></div>' : ''}
   <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" name="share" style="width:22px;min-height:22px"> Đồng ý để thầy trích cảm nhận này (chỉ ghi tên, không ghi họ) lên Fanpage cộng đồng</label>
   <p class="err" id="rerr"></p><div class="acts"><button type="button" data-x>Huỷ</button><button class="pri">Nộp review</button></div></form>`, async fd => {
-    const {error} = await sb.from('reviews').insert({session_id: s.id, class_id: s.class_id, student_id: cls(s.class_id).students[0].id, learned: fd.get('learned'), question: fd.get('question') || '', stars: st, share: !!fd.get('share')});
+    const fl = $('rf') ? [...$('rf').files] : [];
+    if (fl.length > 5) { $('rerr').textContent = 'Tối đa 5 file.'; return false; }
+    const big = fl.find(f => f.size > 20 * 1024 * 1024); if (big) { $('rerr').textContent = `File "${big.name}" lớn hơn 20 MB.`; return false; }
+    const sbtn = $('dlg').querySelector('button.pri'); sbtn.disabled = true;
+    const files = [];
+    try {
+      for (let i = 0; i < fl.length; i++) { sbtn.textContent = `Đang tải file ${i + 1}/${fl.length}…`; files.push(await driveUpload(s, fl[i])); }
+    } catch (e) { $('rerr').textContent = 'Chưa tải được file: ' + e.message; sbtn.disabled = false; sbtn.textContent = 'Nộp review'; return false; }
+    sbtn.textContent = 'Đang nộp…';
+    const {error} = await sb.from('reviews').insert({session_id: s.id, class_id: s.class_id, student_id: cls(s.class_id).students[0].id, learned: fd.get('learned'), question: fd.get('question') || '', stars: st, share: !!fd.get('share'), ...(files.length ? {files} : {})});
+    sbtn.disabled = false; sbtn.textContent = 'Nộp review';
     if (error) { $('rerr').textContent = error.code === '23505' ? 'Bạn đã nộp review buổi này rồi.' : error.message; return false; }
     await load(); render(); toast('Đã nộp review, cảm ơn bạn!');
   });
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { st = +b.dataset.s; document.querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.s <= st)); });
+}
+const fileLinks = r => (r.files || []).length ? `<div class="links">${r.files.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener">Tệp: ${esc(f.name)}</a>`).join('')}</div>` : '';
+async function driveUpload(s, file) {
+  const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => no(new Error('Không đọc được file')); fr.readAsDataURL(file); });
+  const token = (await sb.auth.getSession()).data.session?.access_token;
+  const r = await fetch(CFG.DRIVE_UPLOAD_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({token, session_id: s.id, name: file.name, type: file.type, data})});
+  const j = await r.json().catch(() => ({ok: false, error: 'Máy chủ lưu file không trả lời'}));
+  if (!j.ok) throw new Error(j.error || 'Lỗi không rõ');
+  return {name: file.name, url: j.url, id: j.id, size: j.size};
 }
 function joinForm(box, inDlg) {
   box.innerHTML = `<form id="jf"><h2>Vào lớp</h2><p class="note">Nhập mã lớp thầy gửi và mã số sinh viên / học sinh của bạn.</p><label for="j1">Mã lớp</label><input id="j1" required autocomplete="off" style="text-transform:uppercase"><label for="j2">Mã số sinh viên</label><input id="j2" required>
