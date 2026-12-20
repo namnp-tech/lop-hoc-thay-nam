@@ -183,7 +183,7 @@ function teacher() {
   ${schools.map(sc => `<div class="school"><h3>${esc(sc)}</h3><span class="note">${list.filter(c => c.school === sc).length} lớp</span></div>
   <div class="grid">${list.filter(c => c.school === sc).map(c => { const r = rate(c); return `<button class="card click" data-c="${c.id}"><div class="row"><span class="tag">${esc(c.level)}</span><span class="note">${esc(c.term)}</span></div><h3 style="margin-top:10px">${esc(c.name)}</h3><div class="note">Mã tham gia <b>${esc(c.join_code)}</b> · ${joined(c).length}/${c.students.length} đã vào cổng</div><div class="row" style="margin-top:10px"><span class="note">Nộp review</span><span class="sp"><b>${r}%</b></span></div><div class="bar"><i style="width:${r}%"></i></div></button>`; }).join('')}</div>`).join('')}`;
   document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { ui.cls = b.dataset.c; ui.tab = 'feed'; render(); scrollTo(0, 0); });
-  $('newC').onclick = classDlg; $('toFan').onclick = fanDlg;
+  $('newC').onclick = () => classDlg(); $('toFan').onclick = fanDlg;
   $('arc').onclick = () => { ui.archived = !ui.archived; render(); };
 }
 
@@ -191,10 +191,11 @@ function tClass(c) {
   hero(esc(c.name), `${esc(c.school)} · ${esc(c.level)} · ${esc(c.term)}${c.code ? ' · Mã lớp ' + esc(c.code) : ''}`,
     [[c.join_code, 'mã tham gia cho người học'], [joined(c).length + '/' + c.students.length, 'đã vào cổng'], [rate(c) + '%', 'nộp review']]);
   const tabs = [['feed', 'Bảng tin'], ['sess', 'Buổi học'], ['att', 'Điểm danh'], ['stu', 'Danh sách lớp'], ['rev', 'Review'], ['fan', 'Fanpage']];
-  $('app').innerHTML = `<div class="row"><button class="sm" id="back">← Tất cả lớp</button><span class="sp"></span><button class="sm" id="arcC">${c.archived ? 'Mở lại lớp' : 'Lưu trữ lớp'}</button><button class="sm" id="share">Gửi link mời lớp</button></div>
+  $('app').innerHTML = `<div class="row"><button class="sm" id="back">← Tất cả lớp</button><span class="sp"></span><button class="sm" id="edC">Sửa thông tin lớp</button><button class="sm" id="arcC">${c.archived ? 'Mở lại lớp' : 'Lưu trữ lớp'}</button><button class="sm" id="share">Gửi link mời lớp</button></div>
   <div class="tabs" role="tablist">${tabs.map(t => `<button role="tab" aria-selected="${ui.tab === t[0]}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="pane"></div>`;
   $('back').onclick = () => { ui.cls = null; render(); };
   $('share').onclick = () => inviteDlg(c);
+  $('edC').onclick = () => classDlg(c);
   $('arcC').onclick = () => act(() => q(sb.from('classes').update({archived: !c.archived}).eq('id', c.id)), c.archived ? 'Đã mở lại lớp' : 'Đã lưu trữ lớp');
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { ui.tab = b.dataset.t; tClass(c); });
   ({feed: () => feed(c), sess: () => tSess(c), stu: () => tStu(c), att: () => tAtt(c), rev: () => tRev(c), fan: () => tFan(c)})[ui.tab]();
@@ -433,12 +434,20 @@ function dlg(html, onsubmit) {
 }
 function confirmDlg(msg, yes) { dlg(`<form><h2>${esc(msg)}</h2><div class="acts"><button type="button" data-x>Huỷ</button><button class="pri">Đồng ý</button></div></form>`, () => { yes(); }); }
 
-function classDlg() {
-  dlg(`<form><h2>Tạo lớp mới</h2><label for="f1">Tên môn / lớp</label><input id="f1" name="name" required>
-  <label for="f2">Trường</label><input id="f2" name="school" list="schools" required value="UEH"><datalist id="schools">${[...new Set(db.classes.map(c => c.school))].map(s => `<option value="${esc(s)}">`).join('')}</datalist>
-  <div class="two"><div><label for="f3">Cấp học</label><select id="f3" name="level"><option>Đại học</option><option>Lớp 10</option><option>Lớp 11</option><option>Lớp 12</option><option>Sau đại học</option></select></div><div><label for="f4">Học kỳ</label><input id="f4" name="term" placeholder="HK2 2026-2027"></div></div>
-  <label for="f5">Mã lớp học phần</label><input id="f5" name="code">
-  <p class="err" id="cerr"></p><div class="acts"><button type="button" data-x>Huỷ</button><button class="pri">Tạo lớp</button></div></form>`, async fd => {
+function classDlg(ec) {
+  const lv = ['Đại học', 'Lớp 10', 'Lớp 11', 'Lớp 12', 'Sau đại học'];
+  if (ec && ec.level && !lv.includes(ec.level)) lv.push(ec.level);
+  dlg(`<form><h2>${ec ? 'Sửa thông tin lớp' : 'Tạo lớp mới'}</h2><label for="f1">Tên môn / lớp</label><input id="f1" name="name" required value="${esc(ec?.name || '')}">
+  <label for="f2">Trường</label><input id="f2" name="school" list="schools" required value="${esc(ec ? ec.school : 'UEH')}"><datalist id="schools">${[...new Set(db.classes.map(c => c.school))].map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+  <div class="two"><div><label for="f3">Cấp học</label><select id="f3" name="level">${lv.map(x => `<option${ec?.level === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div><div><label for="f4">Học kỳ</label><input id="f4" name="term" placeholder="HK2 2026-2027" value="${esc(ec?.term || '')}"></div></div>
+  <label for="f5">Mã lớp học phần</label><input id="f5" name="code" value="${esc(ec?.code || '')}">
+  ${ec ? `<p class="note">Mã tham gia cho người học vẫn giữ là <b>${esc(ec.join_code)}</b>.</p>` : ''}
+  <p class="err" id="cerr"></p><div class="acts"><button type="button" data-x>Huỷ</button><button class="pri">${ec ? 'Lưu thay đổi' : 'Tạo lớp'}</button></div></form>`, async fd => {
+    if (ec) {
+      const {error} = await sb.from('classes').update({name: String(fd.get('name')).trim(), school: String(fd.get('school')).trim(), level: fd.get('level'), term: String(fd.get('term')).trim(), code: String(fd.get('code')).trim()}).eq('id', ec.id);
+      if (error) { $('cerr').textContent = error.message; return false; }
+      await load(); render(); toast('Đã lưu thông tin lớp'); return;
+    }
     let c = null;
     for (let i = 0; i < 4 && !c; i++) {
       const {data, error} = await sb.from('classes').insert({name: fd.get('name'), school: fd.get('school').trim(), level: fd.get('level'), term: fd.get('term'), code: fd.get('code'), join_code: joinCode()}).select().single();
